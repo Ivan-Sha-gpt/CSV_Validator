@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSV-валидатор транзакций</title>
+<style>
+  * { box-sizing: border-box }
+  :root { --ink: #182842; --muted: #52647c; --blue: #315aca; --line: #dfe6f0; --green: #10865d; --red: #d64150 }
+  body { margin: 0; background: #f5f7fb; color: var(--ink); font: 15px/1.5 "Segoe UI", system-ui, sans-serif }
+  main { width: min(1040px, 92%); margin: 36px auto }
+  h1, h2, p { margin: 0 }
+  h1 { font-size: clamp(23px, 3vw, 32px); letter-spacing: -.035em; line-height: 1.25 }
+  h2 { font-size: 20px; letter-spacing: -.02em }
+  header, .controls, .legend, .heading, .metric, .badge, button, .logo, .icon {
+    display: flex; align-items: center; gap: 12px }
+  header { gap: 16px; margin-bottom: 24px }
+  header p, small, .legend, #hint { color: var(--muted) }
+  header p { margin-top: 4px }
+  svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8;
+    stroke-linecap: round; stroke-linejoin: round; flex: none }
+  .logo, .icon { justify-content: center; flex: none; border-radius: 12px }
+  .logo { width: 54px; height: 54px; background: var(--blue); color: white }
+  .logo svg { width: 32px; height: 32px }
+  form, .metric, .panel, #hint, #message:not(:empty) {
+    background: white; border: 1px solid var(--line); border-radius: 15px;
+    box-shadow: 0 3px 10px #18376806, 0 1px 2px #18376804 }
+  form { padding: 18px 24px }
+  label { display: block; font-weight: 600; margin-bottom: 9px }
+  .controls, .heading { flex-wrap: wrap }
+  input, button, input::file-selector-button { font: inherit; cursor: pointer; border-radius: 8px }
+  input { flex: 1 1 310px; min-width: 0; width: 100%; padding: 4px; border: 1px solid #cdd7e6 }
+  input::file-selector-button { padding: 7px 16px; border: 0; color: #294ca8;
+    background: #eef3fe; margin-right: 14px; font-weight: 600 }
+  button { flex: 1 0 164px; max-width: 190px; justify-content: center; gap: 9px;
+    background: var(--blue); color: white; padding: 12px; border: 0; font-weight: 600 }
+  button:hover { background: #2347ad }
+  button:disabled { opacity: .65; cursor: progress }
+  small { display: block; margin-top: 10px; font-size: 13px }
+  section { margin-top: 24px }
+  #hint, #message:not(:empty) { padding: 20px; margin-top: 14px }
+  #message:not(:empty) { background: #fff1f1; color: #a42939; border-color: #facbd0; font-weight: 600 }
+  #message.success { color: #096644; background: #e6f9f0; border-color: #afe6cd }
+  .metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: 14px 0 }
+  .metric { padding: 16px 20px; justify-content: space-between; gap: 4px; color: var(--muted); font-weight: 500 }
+  .metric strong { display: block; font-size: 32px; line-height: 1.25; color: var(--ink);
+    font-variant-numeric: tabular-nums; overflow-wrap: anywhere; margin-top: 3px }
+  #errors { color: #cf3445 }
+  #valid { color: #078159 }
+  .icon { width: 42px; height: 42px; color: #345cd1; background: #edf2ff }
+  .danger { color: #b82436; background: #ffe9ec; --dot: #e14253 }
+  .ok { color: #0b805b; background: #e1f8ee }
+  .ratio { color: #7550c5; background: #f1ebff }
+  .duplicate { color: #a34306; background: #ffefdf; --dot: #f57b23 }
+  .empty { color: #805b00; background: #fff5c9; --dot: #edb000 }
+  .quality { padding: 16px 22px }
+  .legend, .heading { justify-content: space-between; flex-wrap: wrap }
+  .legend { font-size: 14px; font-weight: 500 }
+  .legend span, .badge { display: inline-flex; align-items: center; gap: 7px }
+  .legend span::before, .badge::before { content: ""; width: 8px; height: 8px;
+    border-radius: 50%; background: var(--dot); flex: none }
+  #goodLabel { --dot: var(--green) }
+  #badLabel { --dot: var(--red) }
+  .bar { background: var(--red); border-radius: 10px; overflow: hidden; margin-top: 10px }
+  #goodBar { height: 10px; background: var(--green) }
+  #details { margin-top: 20px; overflow: hidden }
+  .heading { padding: 18px 22px }
+  .heading h2 { font-size: 18px }
+  #badges { display: flex; flex-wrap: wrap; gap: 8px }
+  .badge { font-weight: 600; font-size: 13px; padding: 5px 11px; border-radius: 20px }
+  .scroll { overflow: auto; max-height: 78vh }
+  table { width: 100%; border-collapse: collapse; text-align: left; font-size: 14px }
+  th, td { padding: 14px 16px; border-top: 1px solid #e5ebf3; overflow-wrap: anywhere }
+  th { background: #f5f7fb; color: var(--muted); white-space: nowrap; font-weight: 600 }
+  .errors > thead th { position: sticky; top: 0; z-index: 1 }
+  .errors > thead th:first-child, .error > td:first-child { text-align: center; width: 108px }
+  .error { cursor: pointer }
+  .error:hover, .error.open { background: #f4f7ff }
+  .error > td:nth-child(2) { width: 150px; font: 14px Consolas, monospace }
+  .error > td:nth-child(3) { width: 193px; font-weight: 600 }
+  .error > td:nth-child(4) { color: #384b65 }
+  .error > td:last-child { width: 132px }
+  .toggle { background: #edf2ff; padding: 7px 12px; color: #294eaf; font-size: 13px; gap: 10px }
+  .toggle:hover, .toggle[aria-expanded=true] { background: #dfe9ff }
+  .toggle::after { content: ""; width: 6px; height: 6px; border: solid currentColor;
+    border-width: 0 1.6px 1.6px 0; transform: translateY(-2px) rotate(45deg) }
+  .toggle[aria-expanded=true]::after { transform: translateY(2px) rotate(225deg) }
+  .context > td { padding: 14px 22px 20px; background: #f4f7ff; border: none }
+  .caption { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 10px }
+  .caption b { color: #24489b }
+  .caption span { color: #435470; overflow-wrap: anywhere }
+  .excerpt { overflow-x: auto; border: 1px solid #d7e0ef; border-radius: 9px; background: white }
+  .excerpt table { font: 13px/1.45 Consolas, monospace }
+  .excerpt th, .excerpt td { padding: 8px 14px; white-space: pre; text-align: left }
+  .excerpt th { background: #e7edf8; color: #405675; border: none }
+  .excerpt :is(th, td):first-child { width: 55px; text-align: center; color: var(--muted) }
+  .focus-row { background: #fff2ef }
+  .focus-row td:first-child { box-shadow: inset 3px 0 #dc4150; font-weight: 700; color: #9c2634 }
+  .focus-row .problem { color: #aa1c32; font-weight: 700; background: #ffdbdd; box-shadow: inset 0 0 0 1px #eea1ac }
+  .problem:empty::before { content: "пусто"; font-style: italic }
+  @media(max-width: 850px) {
+    .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+    .error > td:nth-child(2), .error > td:nth-child(3) { width: auto }
+    .errors > thead th { padding: 10px 8px }
+    .error > td { padding: 10px 8px }
+  }
+  @media(max-width: 680px) {
+    main { margin: 22px auto }
+    .logo { display: none }
+    form, .quality, .heading { padding: 16px }
+    button { max-width: none }
+    .metrics { gap: 10px }
+    .metric { padding: 12px; font-size: 14px; flex-wrap: wrap }
+    .metric strong { font-size: 26px }
+    .icon { width: 30px; height: 30px; border-radius: 8px }
+    .legend { font-size: 13px; gap: 6px }
+    .errors, .errors > tbody, .error, .context { display: block }
+    .errors > thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden }
+    .error { border-top: 1px solid var(--line); padding: 12px 16px }
+    .error > td, .error > td:first-child, .error > td:nth-child(2), .error > td:last-child { display: block; border: 0; width: auto; padding: 2px 0; text-align: left }
+    .error > td:first-child, .error > td:nth-child(2) { display: inline-block; max-width: 100%; margin-right: 12px; color: var(--muted) }
+    .error > td:first-child::before { content: "Строка " }
+    .toggle { margin-top: 6px }
+    .context > td { display: block; width: 100%; padding: 2px 14px 16px }
+    .excerpt th, .excerpt td { padding: 7px 9px }
+    .excerpt :is(th, td):first-child { position: sticky; left: 0; background: #eef3fc }
+    .excerpt .focus-row td:first-child { background: #fff2ef }
+  }
+</style>
+<main>
+  <header>
+    <div class="logo"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M9 9v12m3-6 2 2 4-4"/></svg></div>
+    <div>
+      <h1>CSV-валидатор транзакций</h1>
+      <p>Проверка обязательных полей, сумм и повторяющихся ID</p>
+    </div>
+  </header>
+  <form autocomplete="off">
+    <label for="file">Файл транзакций</label>
+    <div class="controls">
+      <input id="file" type="file" accept=".csv" required>
+      <button type="submit">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>
+        Проверить
+      </button>
+    </div>
+    <small>CSV до 10 МБ · Разделитель — запятая · Файл обрабатывается в браузере</small>
+  </form>
+  <section aria-live="polite">
+    <h2>Результаты проверки</h2>
+    <p id="hint">Выберите CSV-файл и нажмите „Проверить“.</p>
+    <div id="report" hidden>
+      <div class="metrics">
+        <div class="metric">
+          <div>Всего строк<strong id="total"></strong></div>
+          <span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/></svg></span>
+        </div>
+        <div class="metric">
+          <div>Ошибок<strong id="errors"></strong></div>
+          <span class="icon danger"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 3v.2"/></svg></span>
+        </div>
+        <div class="metric">
+          <div>Валидных<strong id="valid"></strong></div>
+          <span class="icon ok"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></span>
+        </div>
+        <div class="metric">
+          <div>Брак<strong id="rate"></strong></div>
+          <span class="icon ratio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/></svg></span>
+        </div>
+      </div>
+      <div class="panel quality">
+        <div class="legend"><span id="goodLabel"></span><span id="badLabel"></span></div>
+        <div class="bar" aria-hidden="true"><div id="goodBar"></div></div>
+      </div>
+      <div class="panel" id="details" hidden>
+        <div class="heading">
+          <h2>Ошибки по строкам</h2>
+          <div id="badges"></div>
+        </div>
+        <div class="scroll">
+          <table class="errors" aria-label="Ошибки в файле">
+            <thead><tr><th>№ строки</th><th>transaction_id</th><th>Тип ошибки</th><th>Причина</th><th>Контекст</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <p id="message"></p>
+  </section>
+</main>
+<script>
+  const input = document.querySelector('#file');
+  const hint = document.querySelector('#hint');
+  const report = document.querySelector('#report');
+  const details = document.querySelector('#details');
+  const badges = document.querySelector('#badges');
+  const types = {
+    duplicate: 'Дубликат ID',
+    amount: 'Некорректная сумма',
+    empty: 'Пустое поле'
+  };
+  const message = document.querySelector('#message');
+  const table = document.querySelector('table');
+  const body = table.tBodies[0];
+  const header = 'transaction_id,amount,status,timestamp';
+
+  function resetReport() {
+    body.replaceChildren();
+    badges.replaceChildren();
+    report.hidden = true;
+    details.hidden = true;
+    hint.hidden = true;
+    message.textContent = '';
+    message.className = '';
+  }
+
+  // Кавычки допускают запятые, удвоенные кавычки и переносы внутри поля.
+  function* records(text) {
+    let line = 2;
+    let start = line;
+    let fields = [];
+    let value = '';
+    let quoted = false;
+    let closed = false;
+    for (const char of text + '\n') {
+      if (quoted && char !== '"') {
+        if (char === '\n') line++;
+        value += char;
+      } else if (char === '"') {
+        if (closed) value += '"';
+        else if (!quoted && value) throw Error('Лишняя кавычка в строке ' + line);
+        closed = quoted;
+        quoted = !quoted;
+      } else if (char === ',' || char === '\n') {
+        fields.push(value.trim());
+        value = '';
+        closed = false;
+        if (char === '\n') {
+          if (fields.length !== 1 || fields[0]) yield { start, fields };
+          fields = [];
+          start = ++line;
+        }
+      } else {
+        if (closed) throw Error('Лишний символ после кавычки в строке ' + line);
+        value += char;
+      }
+    }
+    if (quoted) throw Error('Незакрытые кавычки в строке ' + start);
+  }
+
+  function showContext(cell, data, index, type, reason, firstLine) {
+    const current = data[index];
+    const caption = document.createElement('div');
+    caption.className = 'caption';
+    const title = document.createElement('b');
+    title.textContent = 'Контекст · строка ' + current.start;
+    const description = document.createElement('span');
+    description.textContent = type === 'duplicate'
+      ? `Дубликат ID: первое вхождение — строка ${firstLine}`
+      : reason;
+    caption.append(title, description);
+
+    const excerpt = document.createElement('div');
+    excerpt.className = 'excerpt';
+    excerpt.tabIndex = 0;
+    const grid = document.createElement('table');
+    grid.setAttribute('aria-label', title.textContent);
+    const headings = grid.createTHead().insertRow();
+    for (const name of ['№', ...header.split(',')]) {
+      const th = document.createElement('th');
+      th.textContent = name;
+      headings.append(th);
+    }
+    const rows = grid.createTBody();
+    for (const entry of data.slice(Math.max(0, index - 1), index + 2)) {
+      const line = rows.insertRow();
+      line.insertCell().textContent = entry.start;
+      if (entry === current) line.className = 'focus-row';
+      entry.fields.forEach((value, column) => {
+        const field = line.insertCell();
+        field.textContent = value;
+        const affected = type === 'empty' ? column < 3 && !value
+          : column === (type === 'duplicate' ? 0 : 1);
+        if (entry === current && affected) {
+          field.className = 'problem';
+          if (!value) field.setAttribute('aria-label', 'Пусто');
+        }
+      });
+    }
+    excerpt.append(grid);
+    cell.append(caption, excerpt);
+  }
+
+  function addError(data, index, type, reason, firstLine) {
+    const { start, fields } = data[index];
+    const row = body.insertRow();
+    row.className = 'error';
+    for (const value of [start, fields[0] || '—', types[type], reason]) {
+      row.insertCell().textContent = value;
+    }
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'toggle';
+    toggle.textContent = 'Контекст';
+    toggle.setAttribute('aria-label', `Контекст: строка ${start}, ${types[type]}`);
+    toggle.setAttribute('aria-expanded', 'false');
+    row.insertCell().append(toggle);
+
+    row.onclick = () => {
+      const open = row.classList.toggle('open');
+      toggle.setAttribute('aria-expanded', String(open));
+      if (!open) {
+        row.nextElementSibling.remove();
+        return;
+      }
+      const context = body.insertRow(row.sectionRowIndex + 1);
+      context.className = 'context';
+      const cell = context.insertCell();
+      cell.colSpan = row.cells.length;
+      showContext(cell, data, index, type, reason, firstLine);
+      context.scrollIntoView({ block: 'nearest' });
+    };
+  }
+
+  function validate(text) {
+    const csv = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+    if (csv.split('\n', 1)[0] !== header) throw Error('Ожидаются заголовки: ' + header);
+    const firstLineById = new Map();
+    const data = [];
+    let total = 0;
+    let invalid = 0;
+    const counts = { duplicate: 0, amount: 0, empty: 0 };
+    for (const record of records(csv.slice(header.length + 1))) {
+      data.push(record);
+      const { start, fields } = record;
+      if (fields.length !== 4) throw Error('В строке ' + start + ' должно быть 4 поля.');
+      const [id, amount, status] = fields;
+      const reasons = [];
+      if (!id || !amount || !status) {
+        const missing = ['transaction_id', 'amount', 'status'].filter((name, i) => !fields[i]);
+        const label = missing.length === 1 ? 'Пустое поле: ' : 'Пустые поля: ';
+        reasons.push(['empty', label + missing.join(', ')]);
+      }
+      if (amount && (!Number.isFinite(Number(amount)) || Number(amount) <= 0)) {
+        const rule = Number.isFinite(Number(amount)) ? 'должна быть > 0' : 'нужно положительное число';
+        reasons.push(['amount', `Сумма = ${amount} (${rule})`]);
+      }
+      if (id) {
+        if (firstLineById.has(id)) {
+          reasons.push(['duplicate', `transaction_id = ${id} впервые встречается в строке ${firstLineById.get(id)}`]);
+        } else {
+          firstLineById.set(id, start);
+        }
+      }
+      total++;
+      if (reasons.length) invalid++;
+      for (const [type, reason] of reasons) {
+        addError(data, total - 1, type, reason, firstLineById.get(id));
+        counts[type]++;
+      }
+    }
+    if (!total) throw Error('В файле нет транзакций.');
+    showReport(total, invalid, counts);
+  }
+
+  function showReport(total, invalid, counts) {
+    const errors = Object.values(counts).reduce((sum, n) => sum + n, 0);
+    const percent = n => (100 * n / total).toLocaleString('ru', { maximumFractionDigits: 2 }) + '%';
+    document.querySelector('#total').textContent = total;
+    document.querySelector('#errors').textContent = errors;
+    document.querySelector('#valid').textContent = total - invalid;
+    document.querySelector('#rate').textContent = percent(invalid);
+    document.querySelector('#goodLabel').textContent = 'Без ошибок · ' + percent(total - invalid);
+    document.querySelector('#badLabel').textContent = 'С ошибками · ' + percent(invalid);
+    document.querySelector('#goodBar').style.width = 100 * (total - invalid) / total + '%';
+
+    for (const [type, count] of Object.entries(counts)) {
+      if (!count) continue;
+      const badge = document.createElement('span');
+      badge.className = 'badge ' + (type === 'amount' ? 'danger' : type);
+      badge.textContent = types[type] + ': ' + count;
+      badges.append(badge);
+    }
+    report.hidden = false;
+    details.hidden = !errors;
+    if (!errors) {
+      message.className = 'success';
+      message.textContent = 'Ошибок не найдено · Данные готовы к передаче';
+    }
+  }
+
+  input.onchange = () => {
+    resetReport();
+    hint.hidden = false;
+  };
+  const form = input.form;
+  const button = form.querySelector('button');
+  form.onkeydown = event => {
+    if (event.key !== 'Enter' || event.isComposing || event.altKey || event.ctrlKey ||
+        event.metaKey || event.shiftKey || !input.files.length) return;
+    event.preventDefault();
+    if (!event.repeat && !button.disabled) form.requestSubmit(button);
+  };
+  form.onsubmit = event => {
+    event.preventDefault();
+    resetReport();
+    const file = input.files[0];
+    if (!/\.csv$/i.test(file.name)) {
+      message.textContent = 'Неверный формат. Выберите файл с расширением .csv.';
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      message.textContent = 'Размер файла превышает 10 МБ.';
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        if (!reader.result.trim()) throw Error('Файл пуст. Выберите CSV с заголовком и транзакциями.');
+        validate(reader.result);
+      } catch (error) {
+        resetReport();
+        message.textContent = error.message;
+      }
+    };
+    reader.onerror = () => message.textContent = 'Не удалось прочитать файл.';
+    reader.onloadend = () => input.disabled = button.disabled = false;
+    input.disabled = button.disabled = true;
+    reader.readAsText(file);
+  };
+</script>
+</html>

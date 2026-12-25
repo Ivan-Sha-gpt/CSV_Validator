@@ -1,0 +1,6 @@
+transaction_id,amount,status,timestamp
+TXN-010,500.00,completed,2026-12-25 10:00:00
+,750.00,pending,2026-12-25 11:00:00
+TXN-012,,completed,2026-12-25 12:00:00
+TXN-013,300.00,,2026-12-25 13:00:00
+TXN-014,1000.00,completed,2026-12-25 14:00:00

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSV-валидатор транзакций — сравнение отчётов</title>
+<style>
+  body { background: #e9eef6; color: #192d49; font: 600 clamp(14px, 1.5vw, 30px)/1.4 "Segoe UI", system-ui, sans-serif; margin: 2vw }
+  main { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.6vw }
+  figure { margin: 0 }
+  figcaption { margin-bottom: 1vw }
+  img { display: block; width: 100%; border-radius: 12px; box-shadow: 0 4px 16px #152c4914 }
+</style>
+<main>
+  <figure>
+    <figcaption>До: сухой вывод</figcaption>
+    <img src="before.png" alt="Сводка одной строкой и таблица с двумя ошибками">
+  </figure>
+  <figure>
+    <figcaption>После: карточки и контекст ошибок</figcaption>
+    <img src="after.png" alt="Сводка и два раскрытых фрагмента CSV с выделенными TXN-001 и -450.00">
+  </figure>
+</main>
+</html>
